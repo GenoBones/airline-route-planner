@@ -448,6 +448,85 @@ void findShortestRoute(const vector<Airport>& airports,
 }
 
 
+/*
+||||||||||||||||||||||||||||||||||||||
+
+          NETWORK STATISTICS
+
+||||||||||||||||||||||||||||||||||||||
+*/
+
+void displayNetworkStatistics(const vector<Airport>& airports,
+                              const vector<vector<Flight>>& graph)
+{
+    int totalConnections = 0;
+    int mostConnections = 0;
+
+    string mostConnectedAirport;
+    string longestRoute;
+    string shortestRoute;
+
+    double longestFlight = 0;
+    double shortestFlight = numeric_limits<double>::infinity();
+
+    for (int i = 0; i < static_cast<int>(airports.size()); i++)
+    {
+        int connections = graph[i].size();
+
+        totalConnections += connections;
+
+        // Keep track of which airport has the most connections.
+        if (connections > mostConnections)
+        {
+            mostConnections = connections;
+            mostConnectedAirport = airports[i].code;
+        }
+
+        // Find the longest and shortest direct flights.
+        for (const Flight& flight : graph[i])
+        {
+            if (flight.distance > longestFlight)
+            {
+                longestFlight = flight.distance;
+                longestRoute = airports[i].code + " -> "
+                             + airports[flight.destination].code;
+            }
+
+            if (flight.distance < shortestFlight)
+            {
+                shortestFlight = flight.distance;
+                shortestRoute = airports[i].code + " -> "
+                              + airports[flight.destination].code;
+            }
+        }
+    }
+
+    double averageDegree = static_cast<double>(totalConnections)
+                           / airports.size();
+
+    // Divide by 2 because each connection is stored twice.
+    totalConnections = totalConnections / 2;
+
+    cout << endl;
+    cout << "NETWORK STATISTICS" << endl;
+    cout << "----------------------------------------" << endl;
+
+    cout << "Total airports: " << airports.size() << endl;
+    cout << "Total direct connections: " << totalConnections << endl;
+
+    cout << "Most connected airport: " << mostConnectedAirport
+         << " (" << mostConnections << " connections)" << endl;
+
+    cout << "Average degree: " << averageDegree << endl;
+
+    cout << "Longest direct flight: " << longestRoute
+         << " (" << longestFlight << " miles)" << endl;
+
+    cout << "Shortest direct flight: " << shortestRoute
+         << " (" << shortestFlight << " miles)" << endl;
+}
+
+
 void displayMenu()
 {
     cout << endl;
@@ -534,7 +613,7 @@ int main()
             break;
 
         case 6:
-            cout << "Display Network Statistics selected." << endl;
+            displayNetworkStatistics(airports, graph);
             break;
 
         case 7:
