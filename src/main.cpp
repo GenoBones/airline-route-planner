@@ -3,6 +3,8 @@
 #include <string>
 #include <limits>
 #include <cctype>
+#include <queue>
+#include <algorithm>
 
 using namespace std;
 
@@ -16,6 +18,21 @@ struct Flight
 {
     int destination;
     double distance;
+};
+
+struct QueueEntry
+{
+    int airport;
+    double distance;
+};
+
+// Gives smaller distances higher priority.
+struct CompareDistance
+{
+    bool operator()(const QueueEntry& a, const QueueEntry& b) const
+    {
+        return a.distance > b.distance;
+    }
 };
 
 
@@ -97,7 +114,11 @@ int getAirportIndex(const vector<Airport>& airports,
     string code;
 
     cout << prompt;
-    getline(cin, code);
+
+    if (!getline(cin, code))
+    {
+        return -1;
+    }
 
     if (code.empty())
     {
@@ -235,6 +256,198 @@ void displayDirectFlights(const vector<Airport>& airports,
 }
 
 
+/*
+||||||||||||||||||||||||||||||||||||||
+
+             RECURSIVE DFS
+
+||||||||||||||||||||||||||||||||||||||
+*/
+
+void recursiveDFS(const vector<vector<Flight>>& graph,
+                  int current, vector<bool>& visited)
+{
+    if (visited[current])
+    {
+        return;
+    }
+
+    visited[current] = true;
+
+    // Only visit airports we haven't already been to.
+    for (const Flight& flight : graph[current])
+    {
+        if (!visited[flight.destination])
+        {
+            recursiveDFS(graph, flight.destination, visited);
+        }
+    }
+}
+
+
+void checkRouteExists(const vector<Airport>& airports,
+                      const vector<vector<Flight>>& graph)
+{
+    int start = getAirportIndex(airports, "Starting airport -> ");
+
+    if (start == -1)
+    {
+        return;
+    }
+
+    int destination = getAirportIndex(airports, "Destination airport -> ");
+
+    if (destination == -1)
+    {
+        return;
+    }
+
+    vector<bool> visited(airports.size(), false);
+
+    recursiveDFS(graph, start, visited);
+
+    cout << endl;
+
+    if (visited[destination])
+    {
+        cout << "A route exists between " << airports[start].code
+             << " and " << airports[destination].code << "." << endl;
+    }
+    else
+    {
+        cout << "No route exists between " << airports[start].code
+             << " and " << airports[destination].code << "." << endl;
+    }
+}
+
+
+void displayReachableAirports(const vector<Airport>& airports,
+                              const vector<vector<Flight>>& graph)
+{
+    int start = getAirportIndex(airports, "Starting airport -> ");
+
+    if (start == -1)
+    {
+        return;
+    }
+
+    vector<bool> visited(airports.size(), false);
+
+    recursiveDFS(graph, start, visited);
+
+    cout << endl;
+    cout << "Reachable airports from " << airports[start].code << ":" << endl;
+    cout << "----------------------------------------" << endl;
+
+    for (int i = 0; i < static_cast<int>(airports.size()); i++)
+    {
+        // Don't include the airport we started from.
+        if (visited[i] && i != start)
+        {
+            cout << airports[i].code << "     " << airports[i].name << endl;
+        }
+    }
+}
+
+
+/*
+||||||||||||||||||||||||||||||||||||||
+
+          SHORTEST ROUTE
+
+||||||||||||||||||||||||||||||||||||||
+*/
+
+void findShortestRoute(const vector<Airport>& airports,
+                       const vector<vector<Flight>>& graph)
+{
+    int start = getAirportIndex(airports, "Starting airport -> ");
+
+    if (start == -1)
+    {
+        return;
+    }
+
+    int destination = getAirportIndex(airports, "Destination airport -> ");
+
+    if (destination == -1)
+    {
+        return;
+    }
+
+    double infinity = numeric_limits<double>::infinity();
+    vector<double> distance(airports.size(), infinity);
+    vector<int> previous(airports.size(), -1);
+
+    priority_queue<QueueEntry, vector<QueueEntry>, CompareDistance> pq;
+
+    distance[start] = 0;
+    pq.push({start, 0});
+
+    while (!pq.empty())
+    {
+        QueueEntry entry = pq.top();
+        pq.pop();
+
+        int current = entry.airport;
+
+        // Skip old entries if we've already found a shorter route.
+        if (entry.distance > distance[current])
+        {
+            continue;
+        }
+
+        for (const Flight& flight : graph[current])
+        {
+            int neighbor = flight.destination;
+            double newDistance = distance[current] + flight.distance;
+
+            if (newDistance < distance[neighbor])
+            {
+                distance[neighbor] = newDistance;
+                previous[neighbor] = current;
+                pq.push({neighbor, newDistance});
+            }
+        }
+    }
+
+    if (distance[destination] == infinity)
+    {
+        printError("No route exists between " + airports[start].code
+                   + " and " + airports[destination].code + ".");
+        return;
+    }
+
+    vector<int> route;
+    int current = destination;
+
+    // Work backwards from the destination to the starting airport.
+    while (current != -1)
+    {
+        route.push_back(current);
+        current = previous[current];
+    }
+
+    reverse(route.begin(), route.end());
+
+    cout << endl;
+    cout << "Shortest Route:" << endl;
+
+    for (size_t i = 0; i < route.size(); i++)
+    {
+        cout << airports[route[i]].code;
+
+        if (i + 1 < route.size())
+        {
+            cout << " -> ";
+        }
+    }
+
+    cout << endl;
+    cout << "Total Distance: " << distance[destination] << " miles" << endl;
+}
+
+
 void displayMenu()
 {
     cout << endl;
@@ -309,15 +522,15 @@ int main()
             break;
 
         case 3:
-            cout << "Find Shortest Route selected." << endl;
+            findShortestRoute(airports, graph);
             break;
 
         case 4:
-            cout << "Check Whether a Route Exists selected." << endl;
+            checkRouteExists(airports, graph);
             break;
 
         case 5:
-            cout << "Display Reachable Airports selected." << endl;
+            displayReachableAirports(airports, graph);
             break;
 
         case 6:
