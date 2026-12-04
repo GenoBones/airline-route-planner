@@ -394,6 +394,10 @@ void findShortestRoute(const vector<Airport>& airports,
         // Skip old entries if we've already found a shorter route.
         if (entry.distance > distance[current])
         {
+            //Testing purposes
+        //     cout << "Skipping outdated entry: "
+        //  << airports[current].code << " - "
+        //  << entry.distance << " miles" << endl;
             continue;
         }
 
